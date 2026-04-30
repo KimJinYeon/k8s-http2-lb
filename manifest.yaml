@@ -1,0 +1,76 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  labels:
+    app: backend
+spec:
+  replicas: 8
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+    spec:
+      containers:
+        - name: server
+          image: http2-lb-test-server:local
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+              protocol: TCP
+#          readinessProbe:
+#            httpGet:
+#              path: /health
+#              port: 8080
+#              scheme: HTTP
+#            initialDelaySeconds: 2
+#            periodSeconds: 3
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend-svc
+spec:
+  type: ClusterIP          # Key point: L4 load balancing
+  selector:
+    app: backend
+  ports:
+    - port: 8080
+      targetPort: 8080
+      protocol: TCP
+      name: http
+
+---
+# Client Job: runs the test and exits
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: lb-test-client
+spec:
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        app: lb-test-client
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: client
+          image: http2-lb-test-client:local
+          imagePullPolicy: Always
+          env:
+            - name: TARGET_URL # backend resource
+              value: "http://backend-svc:8080/"
+            - name: NUM_REQUESTS # request quantity
+              value: "1000"
+            - name: CONCURRENCY
+              value: "25"
+            - name: H1_KEEPALIVE # HTTP/1.1 keep-alive option
+              value: "true"
+            - name: H1_MAX_IDLE_CONNS_PER_HOST # HTTP/1.1 connection pool
+              value: "20"

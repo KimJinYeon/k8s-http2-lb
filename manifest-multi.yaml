@@ -1,0 +1,33 @@
+---
+# Multi-client Job: each client Pod runs the test independently.
+# Because each Pod creates its own TCP connections,
+# this helps verify distribution behavior even with HTTP/2.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: lb-test-multi-client
+spec:
+  completions: 8
+  parallelism: 8
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        app: lb-test-multi-client
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: client
+          image: http2-lb-test-client:local
+          imagePullPolicy: Always
+          env:
+            - name: TARGET_URL # backend resource
+              value: "http://backend-svc:8080/"
+            - name: NUM_REQUESTS # request quantity
+              value: "1000"
+            - name: CONCURRENCY
+              value: "10"
+            - name: H1_KEEPALIVE # HTTP/1.1 keep-alive option
+              value: "true"
+            - name: H1_MAX_IDLE_CONNS_PER_HOST # HTTP/1.1 connection pool
+              value: "20"

@@ -1,0 +1,8 @@
+# Compiled binaries
+client/client
+server/server
+
+# IDE
+*.iml
+.idea/
+
